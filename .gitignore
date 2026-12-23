@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+*.user
+*.suo
+settings.json
+settings.json.tmp-*
+*.local.json
+publish/
+*.zip
