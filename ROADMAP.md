@@ -24,4 +24,5 @@
 - [ ] Decide project license and review names/trademarks and distribution terms; official companion disclaimer; no vendor binaries bundled.
 - [x] Portable Windows x64 self-contained packaging script and checksum, contributor guide, design notes, changelog, CI workflow.
 - [ ] Clean-machine install/uninstall, signing strategy and security review; optional release checks without auto-install.
-- [ ] GitHub release notes, public visibility only after owner approval; publish verified installer and source.
+- [x] Private GitHub prerelease [v0.2.0](https://github.com/TinkerBlazed/nvbroadcast-switcher/releases/tag/v0.2.0): self-contained portable ZIP + SHA-256 verified against the uploaded asset, source commit 060b4ae, 19 tests and Windows CI passed.
+- [ ] Public visibility and project license only after owner approval; validate live switching and clean-machine installation; signed release if appropriate.
