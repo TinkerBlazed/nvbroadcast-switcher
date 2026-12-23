@@ -22,5 +22,6 @@
 
 ## Phase 3 — Ship
 - [ ] Decide project license and review names/trademarks and distribution terms; official companion disclaimer; no vendor binaries bundled.
-- [ ] Packaging, version metadata, clean-machine install/uninstall, signing strategy and security review; optional release checks without auto-install.
+- [x] Portable Windows x64 self-contained packaging script and checksum, contributor guide, design notes, changelog, CI workflow.
+- [ ] Clean-machine install/uninstall, signing strategy and security review; optional release checks without auto-install.
 - [ ] GitHub release notes, public visibility only after owner approval; publish verified installer and source.

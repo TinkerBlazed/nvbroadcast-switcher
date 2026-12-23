@@ -9,3 +9,6 @@ settings.json.tmp-*
 publish/
 *.zip
 preview-powertoys/
+preview-fluent/
+dist/
+preview-fluent-final/
