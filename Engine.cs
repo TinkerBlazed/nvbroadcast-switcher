@@ -19,7 +19,7 @@ public sealed class Scene {
 public sealed class Settings {
     public int Version {get;set;}=1;
     public string Hotkey {get;set;}="Ctrl+Alt+F10";
-    public bool EnableHotkey {get;set;}
+
     public List<Scene> Scenes {get;set;}=[];
     public static string PathName=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"NVBroadcastSwitcher","settings.json");
     public static Settings Load(string path) {

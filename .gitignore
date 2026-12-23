@@ -8,3 +8,4 @@ settings.json.tmp-*
 *.local.json
 publish/
 *.zip
+preview-powertoys/

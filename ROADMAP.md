@@ -7,12 +7,12 @@
 - [x] Compiled engine reduced read-only preflight from ~1.5–2.2s to ~0.5s warm on one test PC.
 - [ ] Physical hotkey and both live directions independently verified with effect readback.
 
-## Phase 1 — Configurable preview 0.1
+## Phase 1 — Configurable preview 0.1.1
 - [x] Separate project and private repository. Local settings, named scenes, exact device selection, SoundSwitch named profiles or two-device direct switch.
 - [x] Broadcast mic and speaker choices, tri-state mic/speaker audio effects, optional Studio Voice tone, conflict checks.
-- [x] Scene editor, preview/apply, editable global hotkey (optional while app runs), explicit CLI commands.
-- [x] Build: zero warnings/errors; 15 synthetic tests passed; two real-device dry runs and cycle preview passed; scene editor opened on Windows.
-- [ ] Manual live scene switching and hotkey on clean PC; test unplugged audio, duplicate names, existing conflicting hotkeys, disabled GPU effects, SoundSwitch not running, concurrent file processing and partial failure recovery.
+- [x] Scene editor, preview/apply, editable PowerToys Keyboard Manager hotkey, explicit CLI commands.
+- [x] Build: zero warnings/errors; 15 synthetic tests passed; two real-device dry runs and cycle preview passed; scene editor opened on Windows. PowerToys-only revision compiled and existing remap preservation dry run passed.
+- [ ] Manual live scene switching, PowerToys rule installation and hotkey on clean PC; test unplugged audio, duplicate names, existing conflicting hotkeys, disabled GPU effects, SoundSwitch not running, concurrent file processing and partial failure recovery.
 
 ## Phase 2 — Reliability and polish
 - [ ] Better per-step receipts and bounded, verified rollback; safe recovery of partial operations without blind retries.

@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using System.Text.Json.Nodes;
 using System.Windows.Forms;
 using Microsoft.Win32;
@@ -17,6 +16,7 @@ static class Program {
             if(pos>=0){if(pos+1>=list.Count)throw new Exception("Missing configuration path.");path=list[pos+1];list.RemoveRange(pos,2);}
             var cfg=Settings.Load(path);
             if(list.Count==0){Application.Run(new MainWindow(cfg,path));return 0;}
+            if(list.SequenceEqual(new[]{"--hotkey-preview"})){Console.WriteLine(PowerToysBridge.Preview(cfg.Hotkey));return 0;}
             bool dry=list.Remove("--dry-run");
             string? id=null;
             if(list.Count==2&&list[0]=="--apply")id=list[1];
@@ -24,7 +24,7 @@ static class Program {
             Console.WriteLine(Engine.Apply(cfg,id,dry));return 0;
         }catch(Exception ex){
             Console.Error.WriteLine(ex.Message);
-            if(!args.Contains("--dry-run")&&!args.Contains("--self-test"))MessageBox.Show(ex.Message,"NVBroadcast Switcher",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+            if(!args.Contains("--dry-run")&&!args.Contains("--self-test")&&!args.Contains("--hotkey-preview"))MessageBox.Show(ex.Message,"NVBroadcast Switcher",MessageBoxButtons.OK,MessageBoxIcon.Warning);
             return 1;
         }
     }
@@ -74,7 +74,8 @@ sealed class MainWindow:Form {
     readonly Dictionary<string,ComboBox> effectControls=new();
     readonly ComboBox voice=new(){Dock=DockStyle.Fill,DropDownStyle=ComboBoxStyle.DropDownList};
     readonly TextBox hotkey=new(){Width=115};
-    readonly CheckBox nativeHotkey=new(){Text="Global hotkey while app is open",AutoSize=true};
+    readonly Button configureHotkey=new(){Text="Set PowerToys hotkey",AutoSize=true};
+    readonly Button copyHotkey=new(){Text="Copy setup",AutoSize=true};
     readonly Label status=new(){AutoSize=false,Dock=DockStyle.Fill};
     readonly Label current=new(){AutoSize=false,Dock=DockStyle.Fill};
     readonly Button apply=new(){Text="Apply scene",AutoSize=true};
@@ -82,12 +83,8 @@ sealed class MainWindow:Form {
     readonly Button save=new(){Text="Save settings",AutoSize=true};
     readonly Button refresh=new(){Text="Refresh devices",AutoSize=true};
     readonly Button cycle=new(){Text="Next scene",AutoSize=true};
-    int registeredId=0;string registeredChord="";
-    [DllImport("user32.dll",SetLastError=true)]static extern bool RegisterHotKey(IntPtr h,int id,uint mod,uint key);
-    [DllImport("user32.dll",SetLastError=true)]static extern bool UnregisterHotKey(IntPtr h,int id);
-    const int WmHotkey=0x312;
     public MainWindow(Settings settings,string file) {
-        cfg=settings;path=file;Text="NVBroadcast Switcher | Preview 0.1";Size=new Size(950,730);MinimumSize=new Size(820,650);
+        cfg=settings;path=file;Text="NVBroadcast Switcher | Preview 0.1.1";Size=new Size(950,730);MinimumSize=new Size(820,650);
         Font=new Font("Segoe UI",10);StartPosition=FormStartPosition.CenterScreen;AutoScaleMode=AutoScaleMode.Dpi;
         var shell=new TableLayoutPanel{Dock=DockStyle.Fill,Padding=new Padding(16),ColumnCount=1,RowCount=5};
         shell.RowStyles.Add(new RowStyle(SizeType.Absolute,52));shell.RowStyles.Add(new RowStyle(SizeType.Absolute,68));
@@ -108,15 +105,16 @@ sealed class MainWindow:Form {
         }
         var footer=new FlowLayoutPanel{Dock=DockStyle.Fill,WrapContents=true};footer.Controls.AddRange([refresh,dry,apply,cycle,save]);shell.Controls.Add(footer,0,3);
         var lower=new TableLayoutPanel{Dock=DockStyle.Fill,RowCount=2};lower.RowStyles.Add(new RowStyle(SizeType.Absolute,32));lower.RowStyles.Add(new RowStyle(SizeType.Percent,100));
-        var hot=new FlowLayoutPanel{Dock=DockStyle.Fill};hot.Controls.AddRange([new Label{Text="Hotkey:",AutoSize=true,Margin=new Padding(0,7,4,0)},hotkey,nativeHotkey]);lower.Controls.Add(hot,0,0);
+        var hot=new FlowLayoutPanel{Dock=DockStyle.Fill};hot.Controls.AddRange([new Label{Text="PowerToys hotkey:",AutoSize=true,Margin=new Padding(0,7,4,0)},hotkey,configureHotkey,copyHotkey]);lower.Controls.Add(hot,0,0);
         status.Text="Preview: no audio changes until you choose Apply or activate a saved hotkey.";lower.Controls.Add(status,0,1);shell.Controls.Add(lower,0,4);
-        hotkey.Text=cfg.Hotkey;nativeHotkey.Checked=cfg.EnableHotkey;
+        hotkey.Text=cfg.Hotkey;
         scenes.SelectedIndexChanged+=(s,e)=>{CommitEditor();SelectEditor();};
         add.Click+=(s,e)=>{CommitEditor();var n=new Scene();cfg.Scenes.Add(n);ReloadList(n.Id);};
         remove.Click+=(s,e)=>{if(editing==null)return;if(MessageBox.Show($"Remove '{editing.Name}' from this configuration?","Remove scene",MessageBoxButtons.YesNo)!=DialogResult.Yes)return;cfg.Scenes.Remove(editing);editing=null;ReloadList(null);};
         save.Click+=(s,e)=>DoSave();refresh.Click+=async(s,e)=>await ReloadDevices();apply.Click+=async(s,e)=>await RunSelected(false,false);dry.Click+=async(s,e)=>await RunSelected(true,false);cycle.Click+=async(s,e)=>await RunSelected(false,true);
-        Shown+=async(s,e)=>{if(cfg.EnableHotkey)TryHotkey(cfg.Hotkey,true);await ReloadDevices();};
-        FormClosed+=(s,e)=>{if(registeredId!=0)UnregisterHotKey(Handle,registeredId);};
+        Shown+=async(s,e)=>await ReloadDevices();
+        copyHotkey.Click+=(s,e)=>{try{Clipboard.SetText(PowerToysBridge.ManualInstructions(hotkey.Text));status.Text="PowerToys setup instructions copied."; }catch(Exception ex){status.Text=ex.Message;}};
+        configureHotkey.Click+=async(s,e)=>await ConfigurePowerToys();
         ReloadList(cfg.Scenes.FirstOrDefault()?.Id);ChooseTheme(this);
     }
     void ChooseTheme(Control c) {
@@ -163,8 +161,8 @@ sealed class MainWindow:Form {
         finally{busy=false;refresh.Enabled=true;apply.Enabled=dry.Enabled=editing!=null;cycle.Enabled=true;}
     }
     bool DoSave() {
-        try{CommitEditor();cfg.Validate();ParseHotkey(hotkey.Text);if(!TryHotkey(hotkey.Text,nativeHotkey.Checked))return false;
-            cfg.Hotkey=hotkey.Text.Trim();cfg.EnableHotkey=nativeHotkey.Checked;var id=editing?.Id;cfg.Save(path);ReloadList(id);status.Text="Saved locally. No audio changes applied.";return true;
+        try{CommitEditor();cfg.Validate();cfg.Hotkey=PowerToysBridge.Canonical(hotkey.Text);
+            var id=editing?.Id;cfg.Save(path);ReloadList(id);status.Text="Saved locally. No audio or PowerToys settings changed.";return true;
         }catch(Exception ex){status.Text=ex.Message;return false;}
     }
     async Task RunSelected(bool preview,bool next) {
@@ -192,24 +190,16 @@ sealed class MainWindow:Form {
         if(k==Keys.F12)throw new Exception("Choose a non-reserved combination.");
         return(mods|0x4000,(uint)k);
     }
-    bool TryHotkey(string chord,bool enable) {
-        if(!enable){if(registeredId!=0)UnregisterHotKey(Handle,registeredId);registeredId=0;registeredChord="";return true;}
-        try{
-            var(mods,key)=ParseHotkey(chord);
-            if(registeredId!=0&&registeredChord.Equals(chord,StringComparison.OrdinalIgnoreCase))return true;
-            int next=registeredId==1?2:1;
-            if(!RegisterHotKey(Handle,next,mods,key)){status.Text="Hotkey already in use or reserved. Choose another; existing binding was retained.";return false;}
-            if(registeredId!=0)UnregisterHotKey(Handle,registeredId);registeredId=next;registeredChord=chord;return true;
-        }catch(Exception ex){status.Text=ex.Message;return false;}
-    }
-    async Task RunSavedHotkey() {
-        if(busy)return;busy=true;refresh.Enabled=apply.Enabled=dry.Enabled=cycle.Enabled=save.Enabled=false;
-        try{var saved=Settings.Load(path);status.Text=await Task.Run(()=>Engine.Apply(saved,null,false));inventory=await Engine.Discover();current.Text=Engine.Current(inventory);}
-        catch(Exception ex){status.Text=ex.Message;MessageBox.Show(ex.Message,"NVBroadcast Switcher",MessageBoxButtons.OK,MessageBoxIcon.Warning);}
-        finally{busy=false;refresh.Enabled=cycle.Enabled=save.Enabled=true;apply.Enabled=dry.Enabled=editing!=null;}
-    }
-    protected override void WndProc(ref Message m) {
-        if(m.Msg==WmHotkey&&registeredId!=0&&m.WParam.ToInt32()==registeredId){_=RunSavedHotkey();return;}
-        base.WndProc(ref m);
+    async Task ConfigurePowerToys() {
+        if(busy)return;
+        try {
+            string chord=PowerToysBridge.Canonical(hotkey.Text);
+            string instructions=PowerToysBridge.ManualInstructions(chord);
+            if(MessageBox.Show($"Save the scene settings and configure this PowerToys shortcut?\n\n{instructions}\n\nExisting unrelated remaps will be preserved; complex profiles require manual setup.","Configure PowerToys",MessageBoxButtons.YesNo,MessageBoxIcon.Question)!=DialogResult.Yes)return;
+            if(!DoSave())return;busy=true;configureHotkey.Enabled=false;copyHotkey.Enabled=false;
+            try{status.Text=await Task.Run(()=>PowerToysBridge.Install(chord));}
+            catch(Exception ex){status.Text=ex.Message;MessageBox.Show(ex.Message+"\n\n"+instructions,"PowerToys manual setup",MessageBoxButtons.OK,MessageBoxIcon.Information);}
+            finally{busy=false;configureHotkey.Enabled=copyHotkey.Enabled=true;}
+        }catch(Exception ex){status.Text=ex.Message;}
     }
 }
